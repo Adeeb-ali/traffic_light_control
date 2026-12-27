@@ -16,6 +16,8 @@ run_tb() {
     if [ -n "${FILTER:-}" ]; then
         python3 "$root/model/gen_filter_vectors.py" --count "$count" --seed "$seed" \
             --captures "$root"/data/radar/*.bin --out "$dir"
+    elif [ -n "${FUSION:-}" ]; then
+        python3 "$root/model/gen_fusion_vectors.py" --kind "$FUSION" --count "$count" --seed "$seed" --out "$dir"
     elif [ -n "${CAPTURE:-}" ]; then
         python3 "$root/model/gen_radar_vectors.py" --capture "$CAPTURE" --out "$dir"
     elif [ "$count" -gt 0 ]; then
@@ -61,6 +63,9 @@ VARIANT=_recorded CAPTURE="$root/data/radar/ld2450_desk.bin" \
     run_tb tb_radar_frontend 0 "$rtl/uart_rx.v" "$rtl/radar_parser.v" "$rtl/radar_frontend.v" "$chk" & pids+=($!)
 
 FILTER=1 run_tb tb_radar_target_filter 20000 "$rtl/radar_target_filter.v" & pids+=($!)
+
+FUSION=zone run_tb tb_pedestrian_zone_detector 20000 "$rtl/pedestrian_zone_detector.v" & pids+=($!)
+FUSION=fusion run_tb tb_sensor_fusion 20000 "$rtl/sensor_fusion.v" & pids+=($!)
 
 for pid in "${pids[@]}"; do
     wait "$pid" || status=1

@@ -25,4 +25,6 @@ The self-test replaces the running FPGA design until the board is rebooted.
 | `hw/tb` | Self-checking testbenches |
 | `hw/board` | KV260 self-test design and constraints |
 | `hw/scripts` | Simulation and synthesis scripts |
+| `sw/tools` | Radar recorder and camera check for the KV260 |
+| `data/radar` | Recorded LD2450 data used as test input |
 | `model` | Python reference model and vector generator |

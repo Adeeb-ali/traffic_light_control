@@ -13,7 +13,9 @@ run_tb() {
     local dir="$build/$tb${VARIANT:-}"
     rm -rf "$dir"
     mkdir -p "$dir"
-    if [ "$count" -gt 0 ]; then
+    if [ -n "${CAPTURE:-}" ]; then
+        python3 "$root/model/gen_radar_vectors.py" --capture "$CAPTURE" --out "$dir"
+    elif [ "$count" -gt 0 ]; then
         python3 "$root/model/gen_radar_vectors.py" --count "$count" --seed "$seed" --out "$dir"
     fi
     (
@@ -51,6 +53,9 @@ VARIANT=_real_time ELAB_ARGS="-generic_top SCALE=1 -generic_top CYCLES=20" \
 
 SELFTEST=1 run_tb tb_selftest 60 "$rtl"/*.v "$root/hw/board/uart_tx.v" \
     "$root/hw/board/radar_selftest.v" "$root/hw/board/traffic_selftest.v" & pids+=($!)
+
+VARIANT=_recorded CAPTURE="$root/data/radar/ld2450_desk.bin" \
+    run_tb tb_radar_frontend 0 "$rtl/uart_rx.v" "$rtl/radar_parser.v" "$rtl/radar_frontend.v" "$chk" & pids+=($!)
 
 for pid in "${pids[@]}"; do
     wait "$pid" || status=1

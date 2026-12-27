@@ -2,6 +2,7 @@
 
 import argparse
 import random
+import struct
 from pathlib import Path
 
 from ld2450 import FRAME_LEN, StreamParser, build_frame, encode_target
@@ -52,6 +53,18 @@ def scenario(rng):
     return as_bytes(frame)
 
 
+def load_capture(path):
+    data = path.read_bytes()
+    record = struct.Struct("<dH")
+    pos, raw = 0, bytearray()
+    while pos < len(data):
+        _, length = record.unpack_from(data, pos)
+        pos += record.size
+        raw += data[pos:pos + length]
+        pos += length
+    return bytes(raw)
+
+
 def write_selftest_roms(out, events, expected, errors):
     with open(out / "selftest_stimulus.mem", "w") as f:
         f.writelines(f"{kind << 8 | byte:03x}\n" for kind, byte in events)
@@ -67,16 +80,21 @@ def write_selftest_roms(out, events, expected, errors):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--count", type=int, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--count", type=int, help="number of random scenarios")
+    source.add_argument("--capture", type=Path, help="recorded radar file to replay")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
-    rng = random.Random(args.seed)
-    events = as_bytes(build_frame([PROBLEM_1]))
-    for _ in range(args.count):
-        events += scenario(rng)
-    events += [(GAP, 0)] + as_bytes(random_frame(rng))
+    if args.capture:
+        events = as_bytes(load_capture(args.capture))
+    else:
+        rng = random.Random(args.seed)
+        events = as_bytes(build_frame([PROBLEM_1]))
+        for _ in range(args.count):
+            events += scenario(rng)
+        events += [(GAP, 0)] + as_bytes(random_frame(rng))
 
     model = StreamParser()
     expected = []

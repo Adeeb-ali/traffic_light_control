@@ -18,8 +18,13 @@ run_tb() {
     fi
     (
         cd "$dir"
+        elab=(${ELAB_ARGS:-})
+        if [ -n "${SELFTEST:-}" ]; then
+            read -r events frames errs < selftest_params.txt
+            elab+=(-generic_top "NUM_EVENTS=$events" -generic_top "NUM_FRAMES=$frames" -generic_top "NUM_ERRORS=$errs")
+        fi
         xvlog -sv "$@" "$root/hw/tb/$tb.sv" > compile.log 2>&1 &&
-        xelab "$tb" ${ELAB_ARGS:-} -s sim > elab.log 2>&1 &&
+        xelab "$tb" "${elab[@]}" -s sim > elab.log 2>&1 &&
         xsim sim -R -sv_seed "$seed" > run.log 2>&1
     ) || true
     if grep -q "^PASS $tb" "$dir/run.log" 2>/dev/null; then
@@ -43,6 +48,9 @@ run_tb tb_safety_interlock 0 "$rtl/safety_interlock.v" & pids+=($!)
 run_tb tb_traffic_controller 0 "${ctrl[@]}" & pids+=($!)
 VARIANT=_real_time ELAB_ARGS="-generic_top SCALE=1 -generic_top CYCLES=20" \
     run_tb tb_traffic_controller 0 "${ctrl[@]}" & pids+=($!)
+
+SELFTEST=1 run_tb tb_selftest 60 "$rtl"/*.v "$root/hw/board/uart_tx.v" \
+    "$root/hw/board/radar_selftest.v" "$root/hw/board/traffic_selftest.v" & pids+=($!)
 
 for pid in "${pids[@]}"; do
     wait "$pid" || status=1

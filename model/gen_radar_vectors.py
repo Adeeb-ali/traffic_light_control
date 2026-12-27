@@ -52,6 +52,19 @@ def scenario(rng):
     return as_bytes(frame)
 
 
+def write_selftest_roms(out, events, expected, errors):
+    with open(out / "selftest_stimulus.mem", "w") as f:
+        f.writelines(f"{kind << 8 | byte:03x}\n" for kind, byte in events)
+    with open(out / "selftest_expected.mem", "w") as f:
+        for frame in expected:
+            word = sum(int(t.valid) << i for i, t in enumerate(frame))
+            for field in ("resolution_mm", "speed_cms", "y_mm", "x_mm"):
+                for target in reversed(frame):
+                    word = word << 16 | getattr(target, field) & 0xFFFF
+            f.write(f"{word:049x}\n")
+    (out / "selftest_params.txt").write_text(f"{len(events)} {len(expected)} {errors}\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, required=True)
@@ -84,6 +97,7 @@ def main():
                              for t in frame) + "\n")
     with open(args.out / "summary.txt", "w") as f:
         f.write(f"{model.frame_count} {model.error_count}\n")
+    write_selftest_roms(args.out, events, expected, model.error_count)
 
 
 if __name__ == "__main__":

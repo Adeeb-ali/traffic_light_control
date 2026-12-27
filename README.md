@@ -12,6 +12,10 @@ Requires Python 3.9+ and Vivado on `PATH`.
 | `make test` | Reference model tests and RTL simulation |
 | `make sim SEED=2` | RTL simulation with another random seed |
 | `make synth` | Out-of-context synthesis and timing for the Kria K26 |
+| `make selftest-bit` | Build the KV260 self-test bitstream |
+| `make selftest-run` | Load it over JTAG and check the results |
+
+The self-test replaces the running FPGA design until the board is rebooted.
 
 ## Layout
 
@@ -19,5 +23,6 @@ Requires Python 3.9+ and Vivado on `PATH`.
 |---|---|
 | `hw/rtl` | Synthesizable Verilog |
 | `hw/tb` | Self-checking testbenches |
+| `hw/board` | KV260 self-test design and constraints |
 | `hw/scripts` | Simulation and synthesis scripts |
 | `model` | Python reference model and vector generator |

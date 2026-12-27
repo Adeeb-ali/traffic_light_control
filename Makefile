@@ -1,6 +1,6 @@
 SYNTH_TOPS := radar_frontend traffic_controller
 
-.PHONY: test model sim synth clean
+.PHONY: test model sim synth selftest-bit selftest-run clean
 
 test: model sim
 
@@ -15,6 +15,14 @@ synth: $(addprefix synth-,$(SYNTH_TOPS))
 synth-%:
 	mkdir -p build/synth/$*
 	cd build/synth/$* && vivado -mode batch -source ../../../hw/scripts/synth_check.tcl -tclargs $*
+
+selftest-bit:
+	rm -rf build/selftest && mkdir -p build/selftest
+	python3 model/gen_radar_vectors.py --count 200 --out build/selftest
+	cd build/selftest && vivado -mode batch -source ../../hw/scripts/build_selftest.tcl
+
+selftest-run:
+	cd build/selftest && vivado -mode batch -nojournal -log run.log -source ../../hw/scripts/run_selftest.tcl
 
 clean:
 	rm -rf build

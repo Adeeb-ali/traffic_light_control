@@ -67,6 +67,10 @@ FILTER=1 run_tb tb_radar_target_filter 20000 "$rtl/radar_target_filter.v" & pids
 FUSION=zone run_tb tb_pedestrian_zone_detector 20000 "$rtl/pedestrian_zone_detector.v" & pids+=($!)
 FUSION=fusion run_tb tb_sensor_fusion 20000 "$rtl/sensor_fusion.v" & pids+=($!)
 
+run_tb tb_vehicle_demand 0 "$rtl/vehicle_density_estimator.v" "$rtl/adaptive_timer.v" & pids+=($!)
+run_tb tb_system_monitor 0 "$rtl/system_monitor.v" & pids+=($!)
+
+
 for pid in "${pids[@]}"; do
     wait "$pid" || status=1
 done

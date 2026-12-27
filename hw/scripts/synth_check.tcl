@@ -10,5 +10,9 @@ report_utilization -file $out/utilization.rpt
 report_timing_summary -file $out/timing.rpt
 
 set wns [get_property SLACK [get_timing_paths -max_paths 1 -setup]]
+if {$wns eq ""} {
+    puts "RESULT $top has no internal timing paths"
+    exit 0
+}
 puts "RESULT $top WNS=$wns"
 if {$wns < 0} { exit 1 }

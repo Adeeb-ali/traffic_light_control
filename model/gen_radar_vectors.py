@@ -1,0 +1,90 @@
+"""Generate stimulus and expected results for the radar testbenches."""
+
+import argparse
+import random
+from pathlib import Path
+
+from ld2450 import FRAME_LEN, StreamParser, build_frame, encode_target
+
+BYTE, LINE_ERROR, GAP = 0, 1, 2
+PROBLEM_1 = bytes.fromhex("58820887 6E000000")
+
+
+def random_frame(rng):
+    targets = []
+    for _ in range(3):
+        if rng.random() < 0.25:
+            targets.append(bytes(8))
+        elif rng.random() < 0.1:
+            targets.append(rng.randbytes(8))
+        else:
+            targets.append(encode_target(rng.randint(-6000, 6000), rng.randint(0, 6000),
+                                         rng.randint(-500, 500), rng.randint(0, 1000)))
+    return build_frame(targets)
+
+
+def as_bytes(data):
+    return [(BYTE, b) for b in data]
+
+
+def scenario(rng):
+    frame = random_frame(rng)
+    kind = rng.choices(
+        ["good", "bad_tail", "bad_header", "truncated", "line_error", "garbage", "false_start"],
+        [70, 5, 5, 5, 5, 5, 5])[0]
+    if kind == "bad_tail":
+        pos = rng.choice([FRAME_LEN - 2, FRAME_LEN - 1])
+        return as_bytes(frame[:pos] + bytes([frame[pos] ^ rng.randint(1, 255)]) + frame[pos + 1:])
+    if kind == "bad_header":
+        pos = rng.randrange(4)
+        return as_bytes(frame[:pos] + bytes([frame[pos] ^ rng.randint(1, 255)]) + frame[pos + 1:])
+    if kind == "truncated":
+        return as_bytes(frame[:rng.randrange(1, FRAME_LEN)]) + [(GAP, 0)]
+    if kind == "line_error":
+        events = as_bytes(frame)
+        pos = rng.randrange(FRAME_LEN)
+        events[pos] = (LINE_ERROR, frame[pos])
+        return events
+    if kind == "garbage":
+        return as_bytes(rng.randbytes(rng.randint(1, 40))) + [(GAP, 0)] + as_bytes(frame)
+    if kind == "false_start":
+        return as_bytes(frame[:rng.randint(1, 3)] + frame)
+    return as_bytes(frame)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--count", type=int, required=True)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+
+    rng = random.Random(args.seed)
+    events = as_bytes(build_frame([PROBLEM_1]))
+    for _ in range(args.count):
+        events += scenario(rng)
+    events += [(GAP, 0)] + as_bytes(random_frame(rng))
+
+    model = StreamParser()
+    expected = []
+    for kind, byte in events:
+        if kind == BYTE:
+            frame = model.push(byte)
+            if frame:
+                expected.append(frame)
+        else:
+            model.abort()
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    with open(args.out / "stimulus.txt", "w") as f:
+        f.writelines(f"{kind} {byte:02x}\n" for kind, byte in events)
+    with open(args.out / "expected.txt", "w") as f:
+        for frame in expected:
+            f.write(" ".join(f"{int(t.valid)} {t.x_mm} {t.y_mm} {t.speed_cms} {t.resolution_mm}"
+                             for t in frame) + "\n")
+    with open(args.out / "summary.txt", "w") as f:
+        f.write(f"{model.frame_count} {model.error_count}\n")
+
+
+if __name__ == "__main__":
+    main()

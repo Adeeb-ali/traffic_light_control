@@ -1,4 +1,4 @@
-SYNTH_TOPS := radar_frontend traffic_controller
+SYNTH_TOPS := radar_frontend radar_target_filter traffic_controller
 
 .PHONY: test model sim synth selftest-bit selftest-run clean
 

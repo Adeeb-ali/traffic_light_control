@@ -2,9 +2,9 @@
 
 import argparse
 import random
-import struct
 from pathlib import Path
 
+from capture import load_bytes
 from ld2450 import FRAME_LEN, StreamParser, build_frame, encode_target
 
 BYTE, LINE_ERROR, GAP = 0, 1, 2
@@ -53,18 +53,6 @@ def scenario(rng):
     return as_bytes(frame)
 
 
-def load_capture(path):
-    data = path.read_bytes()
-    record = struct.Struct("<dH")
-    pos, raw = 0, bytearray()
-    while pos < len(data):
-        _, length = record.unpack_from(data, pos)
-        pos += record.size
-        raw += data[pos:pos + length]
-        pos += length
-    return bytes(raw)
-
-
 def write_selftest_roms(out, events, expected, errors):
     with open(out / "selftest_stimulus.mem", "w") as f:
         f.writelines(f"{kind << 8 | byte:03x}\n" for kind, byte in events)
@@ -88,7 +76,7 @@ def main():
     args = parser.parse_args()
 
     if args.capture:
-        events = as_bytes(load_capture(args.capture))
+        events = as_bytes(load_bytes(args.capture))
     else:
         rng = random.Random(args.seed)
         events = as_bytes(build_frame([PROBLEM_1]))

@@ -25,6 +25,8 @@ def synthetic_frames(rng, count):
                 obj["x"] += obj["vx"] + rng.randint(-30, 30)
                 obj["y"] += obj["vy"] + rng.randint(-30, 30)
                 speed = max(-500, min(500, obj["vy"] + rng.randint(-20, 20)))
+                if rng.random() < 0.1:
+                    speed = rng.choice([-1, 1]) * rng.randint(16, 2000)
             if rng.random() < 0.03:
                 obj["x"] += rng.choice([-900, -601, -600, 600, 601, 900])
             if rng.random() > 0.1:

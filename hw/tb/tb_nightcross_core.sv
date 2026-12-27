@@ -152,9 +152,8 @@ module tb_nightcross_core;
         check(person_source != 0, "weak camera box plus radar must confirm");
         wait_lamps(L_WALK, 45000, "no walk for a waiting person");
 
-        py = 1000;
-        pv = -80;
-        ms(9000);
+        walk_in(2200, 1000);
+        ms(6000);
         check(lamps == L_WALK, "walk not extended while a person is on the crossing");
         person_on = 0;
         set_box(0, 0, 0, 0);

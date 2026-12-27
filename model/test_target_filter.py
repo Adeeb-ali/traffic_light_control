@@ -51,12 +51,28 @@ class TargetFilterTest(unittest.TestCase):
         self.assertFalse(in_view(0, 0))
         self.assertFalse(in_view(0, 6001))
 
-    def test_recorded_ghost_is_rejected_and_person_kept(self):
-        frames = load_frames(DATA / "ld2450_person_and_ghost.bin")
+    def test_speed_without_displacement_is_rejected(self):
+        out = run([[(1, 320 + i % 2, 242, -239), EMPTY, EMPTY] for i in range(200)])
+        self.assertFalse(any(t[0] for o in out for t in o))
+
+    def confirmed_frames(self, name):
+        frames = load_frames(DATA / name)
         out = run([[(int(t.valid), t.x_mm, t.y_mm, t.speed_cms) for t in f] for f in frames])
-        confirmed = [t for o in out for t in o if t[0]]
-        self.assertFalse([t for t in confirmed if t[3] > 1000])
-        self.assertGreater(len(confirmed), len(frames) // 2)
+        return frames, [(i, t) for i, o in enumerate(out) for t in o if t[0]]
+
+    def test_recorded_near_clutter_is_confirmed_only_while_it_moves(self):
+        _, confirmed = self.confirmed_frames("ld2450_near_clutter.bin")
+        self.assertTrue(confirmed)
+        self.assertTrue(all(120 <= i <= 155 for i, _ in confirmed))
+
+    def test_recorded_ghost_is_rejected(self):
+        _, confirmed = self.confirmed_frames("ld2450_person_and_ghost.bin")
+        self.assertTrue(confirmed)
+        self.assertFalse([t for _, t in confirmed if t[3] > 1000])
+
+    def test_recorded_moving_person_is_kept(self):
+        frames, confirmed = self.confirmed_frames("ld2450_desk.bin")
+        self.assertGreater(len(confirmed), len(frames) * 3 // 4)
 
 
 if __name__ == "__main__":

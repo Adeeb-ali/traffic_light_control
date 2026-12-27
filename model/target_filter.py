@@ -9,6 +9,7 @@ GATE_MM = 600
 MIN_SPEED_CMS = 16
 MIN_AGE = 5
 MIN_HITS = 3
+MAX_HITS = 6
 FROZEN_MAX = 11
 LOST_MAX = 11
 
@@ -68,13 +69,15 @@ class TargetFilter:
             t.age = min(t.age + 1, MIN_AGE)
             if t.frozen == FROZEN_MAX:
                 t.hits = 0
+            elif moving and distance * 4 >= abs(speed):
+                t.hits = min(t.hits + 1, MAX_HITS)
             elif moving:
-                t.hits = min(t.hits + 1, MIN_HITS)
+                t.hits = max(t.hits - 1, 0)
             t.x, t.y, t.speed, t.lost = x, y, speed, 0
         else:
             free = [i for i, t in enumerate(self.tracks) if not t.active]
             if not free:
                 return
             i = free[0]
-            self.tracks[i] = Track(True, x, y, speed, age=1, hits=int(moving))
+            self.tracks[i] = Track(True, x, y, speed, age=1)
         matched[i] = True

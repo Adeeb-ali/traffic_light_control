@@ -1,7 +1,8 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// Tracks radar targets across frames and confirms only those that really move.
+// Tracks radar targets across frames and confirms only those that really move:
+// the reported speed must agree with the change in position.
 // Target inputs must stay stable for 12 clocks after frame_valid.
 module radar_target_filter #(
     parameter integer MAX_RANGE_MM  = 6000,
@@ -10,6 +11,7 @@ module radar_target_filter #(
     parameter integer MIN_SPEED_CMS = 16,
     parameter integer MIN_AGE       = 5,
     parameter integer MIN_HITS      = 3,
+    parameter integer MAX_HITS      = 6,
     parameter integer FROZEN_MAX    = 11,
     parameter integer LOST_MAX      = 11
 ) (
@@ -84,6 +86,8 @@ module radar_target_filter #(
     reg [17:0] best;
     reg [3:0]  frozen_next;
     integer    i;
+
+    wire displaced = ({best, 2'b00} >= {3'd0, abs_speed});
 
     always @(*) begin
         hit  = 1'b0;
@@ -179,7 +183,7 @@ module radar_target_filter #(
                         lost[sel]    <= 4'd0;
                         if (create) begin
                             age[sel]    <= 4'd1;
-                            hits[sel]   <= {3'd0, meas_moving};
+                            hits[sel]   <= 4'd0;
                             frozen[sel] <= 4'd0;
                         end else begin
                             frozen[sel] <= frozen_next;
@@ -187,8 +191,10 @@ module radar_target_filter #(
                                 age[sel] <= age[sel] + 4'd1;
                             if (frozen_next == FROZEN_MAX)
                                 hits[sel] <= 4'd0;
-                            else if (meas_moving && hits[sel] < MIN_HITS)
+                            else if (meas_moving && displaced && hits[sel] < MAX_HITS)
                                 hits[sel] <= hits[sel] + 4'd1;
+                            else if (meas_moving && !displaced && hits[sel] != 4'd0)
+                                hits[sel] <= hits[sel] - 4'd1;
                         end
                     end
                     slot  <= slot + 2'd1;

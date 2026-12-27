@@ -72,6 +72,8 @@ run_tb tb_system_monitor 0 "$rtl/system_monitor.v" & pids+=($!)
 
 run_tb tb_nightcross_core 0 "$rtl"/*.v & pids+=($!)
 
+run_tb tb_nightcross_axi 0 "$rtl"/*.v "$root/hw/board/uart_tx.v" "$root/hw/kv260/nightcross_axi.v" & pids+=($!)
+
 for pid in "${pids[@]}"; do
     wait "$pid" || status=1
 done

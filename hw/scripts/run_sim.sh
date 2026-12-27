@@ -70,6 +70,7 @@ FUSION=fusion run_tb tb_sensor_fusion 20000 "$rtl/sensor_fusion.v" & pids+=($!)
 run_tb tb_vehicle_demand 0 "$rtl/vehicle_density_estimator.v" "$rtl/adaptive_timer.v" & pids+=($!)
 run_tb tb_system_monitor 0 "$rtl/system_monitor.v" & pids+=($!)
 
+run_tb tb_nightcross_core 0 "$rtl"/*.v & pids+=($!)
 
 for pid in "${pids[@]}"; do
     wait "$pid" || status=1

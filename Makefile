@@ -1,5 +1,5 @@
 SYNTH_TOPS := radar_frontend radar_target_filter pedestrian_zone_detector sensor_fusion \
-              vehicle_density_estimator adaptive_timer system_monitor traffic_controller
+              vehicle_density_estimator adaptive_timer system_monitor traffic_controller nightcross_core
 
 .PHONY: test model sim synth selftest-bit selftest-run clean
 

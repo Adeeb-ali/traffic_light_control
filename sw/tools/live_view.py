@@ -11,6 +11,7 @@ import numpy as np
 import serial
 
 from ld2450 import StreamParser
+from nightcross import CROSSING, MODES, WAITING, NightCross
 
 WIDTH, HEIGHT = 640, 480
 RANGE_MM = 6000
@@ -33,13 +34,16 @@ class State:
         self.sequence = 0
 
 
-def radar_loop(state, port_name):
+def radar_loop(state, port_name, fpga):
     while True:
         try:
             with serial.Serial(port_name, 256000, timeout=0.05) as port:
                 parser = StreamParser()
                 while True:
-                    for byte in port.read(max(1, port.in_waiting)):
+                    data = port.read(max(1, port.in_waiting))
+                    if fpga and data:
+                        fpga.relay(data)
+                    for byte in data:
                         frame = parser.push(byte)
                         if frame:
                             now = time.monotonic()
@@ -92,7 +96,24 @@ def draw_camera(frame, targets, focal_px):
             text(frame, str(number), (column + 6, 60), color, 0.7)
 
 
-def camera_loop(state, device, focal_px):
+def draw_signal(image, status):
+    on = {"GREEN": (0, 200, 0), "YELLOW": (0, 220, 255), "ALL_RED": (0, 0, 255),
+          "WALK": (0, 0, 255), "CLEAR": (0, 0, 255)}
+    vehicle = {"GREEN": 2, "YELLOW": 1}.get(status.lamps, 0)
+    cv2.rectangle(image, (10, 300), (62, 446), (0, 0, 0), -1)
+    for i in range(3):
+        lit = i == vehicle and status.lamps in on
+        cv2.circle(image, (36, 326 + 47 * i), 19, on[status.lamps] if lit else (50, 50, 50), -1)
+    walk = {"WALK": ("WALK", (0, 220, 0)), "CLEAR": ("HURRY", (0, 220, 255))}
+    label, color = walk.get(status.lamps, ("STOP", (0, 0, 255)))
+    text(image, f"People: {label}", (74, 330), color, 0.6)
+    text(image, f"Mode: {MODES.get(status.mode, status.mode)}", (74, 358))
+    text(image, "Request waiting" if status.pending else "No request", (74, 382))
+    if status.fault:
+        text(image, f"Fault code {status.fault:04b}", (74, 406), (0, 0, 255))
+
+
+def camera_loop(state, device, focal_px, fpga):
     while True:
         cam = cv2.VideoCapture(device, cv2.CAP_V4L2)
         cam.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
@@ -112,6 +133,15 @@ def camera_loop(state, device, focal_px):
                 hz = state.radar_hz
             draw_camera(frame, targets, focal_px)
             radar = draw_map(targets)
+            if fpga:
+                fpga.camera_frame()
+                fpga.heartbeat()
+                for valid, x, y, _ in fpga.tracks():
+                    if valid:
+                        scale = (HEIGHT - 50) / RANGE_MM
+                        cv2.circle(radar, (int(HEIGHT // 2 + x * scale), int(HEIGHT - 20 - y * scale)),
+                                   14, (0, 255, 255), 2)
+                draw_signal(radar, fpga.status())
             text(frame, f"Camera {fps:.0f} FPS", (10, 24))
             text(radar, f"Radar {hz:.0f} Hz  {len(targets)} targets" if live else "Radar: no data",
                  (10, 24), (230, 230, 230) if live else (0, 0, 255))
@@ -167,12 +197,25 @@ def main():
     parser.add_argument("--http-port", type=int, default=8080)
     parser.add_argument("--radar", default="/dev/ttyUSB0")
     parser.add_argument("--camera", type=int, default=0)
+    parser.add_argument("--fpga", action="store_true", help="use the NightCross FPGA design (needs root)")
+    parser.add_argument("--night", action="store_true", help="let radar alone confirm a person")
+    parser.add_argument("--waiting", type=int, nargs=4, default=(-1000, 1000, 1500, 2500),
+                        metavar=("XMIN", "XMAX", "YMIN", "YMAX"), help="waiting zone in mm")
+    parser.add_argument("--crossing", type=int, nargs=4, default=(-1000, 1000, 500, 1499),
+                        metavar=("XMIN", "XMAX", "YMIN", "YMAX"), help="crossing zone in mm")
     parser.add_argument("--focal-px", type=float, default=600, help="uncalibrated estimate")
     args = parser.parse_args()
 
+    fpga = None
+    if args.fpga:
+        fpga = NightCross()
+        fpga.configure(int(args.focal_px), night=args.night)
+        fpga.set_zone(WAITING, *args.waiting)
+        fpga.set_zone(CROSSING, *args.crossing)
+
     state = State()
-    threading.Thread(target=radar_loop, args=(state, args.radar), daemon=True).start()
-    threading.Thread(target=camera_loop, args=(state, args.camera, args.focal_px), daemon=True).start()
+    threading.Thread(target=radar_loop, args=(state, args.radar, fpga), daemon=True).start()
+    threading.Thread(target=camera_loop, args=(state, args.camera, args.focal_px, fpga), daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.http_port), make_handler(state))
     server.daemon_threads = True
     print(f"http://{args.host}:{args.http_port}", flush=True)
